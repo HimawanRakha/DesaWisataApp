@@ -1,26 +1,49 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Token desain DesaWisata — hijau hutan (utama), oranye senja (aksi penting), latar kabut hijau. */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --color-forest: #1f3d2b;
+  --color-forest-2: #2c5a3e;
+  --color-forest-3: #3f7a55;
+  --color-moss: #e3ebdd;
+  --color-moss-2: #cfdcc6;
+  --color-sun: #f26b1d;
+  --color-sun-2: #d95a10;
+  --color-sun-soft: #ffeadb;
+  --color-ink: #16241b;
+  --color-ink-2: #4a5a4f;
+  --color-ink-3: #7c8a80;
+  --color-mist: #f1f4ef;
+  --color-line: #dbe2d6;
+  --radius-xl2: 1.25rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { -webkit-tap-highlight-color: transparent; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01";
 }
+
+:focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; border-radius: 6px; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply btn bg-forest text-white hover:bg-forest-2; }
+@utility btn-sun { @apply btn bg-sun text-white hover:bg-sun-2; }
+@utility btn-ghost { @apply btn bg-white text-forest ring-1 ring-line hover:bg-moss; }
+@utility btn-danger { @apply btn bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50; }
+@utility btn-sm { @apply px-3.5 py-2 text-[13px]; }
+@utility field { @apply w-full rounded-2xl border border-line bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink-3 outline-none focus:border-forest-3 focus:ring-2 focus:ring-moss-2; }
+@utility label { @apply mb-1.5 block text-[13px] font-semibold text-ink-2; }
+@utility card { @apply rounded-[1.25rem] bg-white ring-1 ring-line; }
+@utility chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold; }
+@utility tbl { width: 100%; text-align: left; font-size: 13.5px; & th { @apply border-b border-line bg-mist px-3 py-2.5 text-[12px] font-semibold text-ink-2; } & td { @apply border-b border-line px-3 py-2.5 align-middle; } & tr:last-child td { @apply border-b-0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@keyframes tick-in { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.tick-in { animation: tick-in 0.35s cubic-bezier(.2,.9,.3,1.4); }

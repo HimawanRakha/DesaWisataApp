@@ -1,0 +1,243 @@
+// DesaWisata Digital — model data (lihat docs/RANCANGAN_SISTEM.md bagian 8)
+// Demo memakai SQLite. Untuk produksi (N10): ganti provider ke "postgresql" dan DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Kecamatan {
+  id           String     @id @default(cuid())
+  code         String     @unique // P1, P2, P3
+  name         String
+  province     String
+  dailyGuestCapacity Int  // daya dukung desa: maks tamu menginap per malam
+  homestays    Homestay[]
+  users        User[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String
+  passwordHash String
+  role         String   // ADMIN | FINANCE | INSPECTOR | OWNER | AGENT
+  financeLevel Int      @default(1) // 1 = staf keuangan, 2 = kepala keuangan
+  kecamatanId  String?
+  kecamatan    Kecamatan? @relation(fields: [kecamatanId], references: [id])
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  homestays    Homestay[]     @relation("OwnerHomestays")
+  agentReservations Reservation[] @relation("AgentReservations")
+  createdReservations Reservation[] @relation("CreatedReservations")
+  agentFees    AgentFee[]
+  inspections  Inspection[]
+  auditLogs    AuditLog[]
+}
+
+model Homestay {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  ownerId      String
+  owner        User     @relation("OwnerHomestays", fields: [ownerId], references: [id])
+  kecamatanId  String
+  kecamatan    Kecamatan @relation(fields: [kecamatanId], references: [id])
+  village      String
+  address      String
+  lat          Float
+  lng          Float
+  rooms        Int
+  capacity     Int      // kapasitas tamu terdaftar
+  roomClass    String   // STANDAR | MENENGAH | PREMIUM
+  facilities   String   // JSON array: ["WIFI","AC",...]
+  description  String
+  photoUrl     String?
+  capacityVerified Boolean @default(false)
+  status       String   @default("ACTIVE") // ACTIVE | SUSPENDED
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reservations Reservation[]
+  inspections  Inspection[]
+  payouts      Payout[]
+}
+
+model TariffConfig {
+  id           String   @id @default(cuid())
+  version      Int      @unique
+  basePrices   String   // JSON {STANDAR, MENENGAH, PREMIUM}
+  seasonFactors String  // JSON {LOW, NORMAL, HIGH}
+  facilityAddons String // JSON {WIFI: 10000, ...}
+  commissionPct Float   // komisi koperasi (%)
+  assistedFee  Int      // biaya pendampingan agen per transaksi terbantu
+  active       Boolean  @default(false)
+  approvedBy   String   // mis. "Forum pengelola homestay 12 Mar 2027"
+  note         String?
+  createdAt    DateTime @default(now())
+}
+
+model Season {
+  id        String   @id @default(cuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  kind      String   // LOW | NORMAL | HIGH
+}
+
+model Reservation {
+  id            String   @id // UUID dibuat di perangkat (offline-first)
+  code          String   @unique
+  qrToken       String   @unique
+  homestayId    String
+  homestay      Homestay @relation(fields: [homestayId], references: [id])
+  guestName     String
+  guestPhone    String
+  guestCount    Int
+  actualGuestCount Int?
+  rooms         Int      @default(1)
+  checkIn       DateTime
+  checkOut      DateTime
+  nights        Int
+  pricePerNight Int
+  totalAmount   Int
+  commission    Int
+  channel       String   // DIRECT | AGENT
+  agentId       String?
+  agent         User?    @relation("AgentReservations", fields: [agentId], references: [id])
+  createdById   String
+  createdBy     User     @relation("CreatedReservations", fields: [createdById], references: [id])
+  assisted      Boolean  @default(false)
+  otpConfirmedAt DateTime?
+  status        String   // PENDING_OTP | CONFIRMED | CHECKED_IN | CHECKED_OUT | CANCELLED
+  checkedInAt   DateTime?
+  checkedOutAt  DateTime?
+  cancelReason  String?
+  conflict      String?  // catatan konflik sinkronisasi
+  source        String   @default("ONLINE") // ONLINE | OFFLINE_SYNC
+  deviceId      String?
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  payout        Payout?
+  otps          Otp[]
+  agentFees     AgentFee[]
+}
+
+model Otp {
+  id            String   @id @default(cuid())
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  code          String
+  phone         String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime @default(now())
+}
+
+model Payout {
+  id            String   @id @default(cuid())
+  reservationId String   @unique
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  homestayId    String
+  homestay      Homestay @relation(fields: [homestayId], references: [id])
+  amount        Int
+  vaNumber      String   @unique
+  status        String   @default("PENDING") // PENDING | APPROVED_1 | APPROVED_2 | PAID
+  checkoutAt    DateTime
+  approved1At   DateTime?
+  approved1By   String?
+  approved2At   DateTime?
+  approved2By   String?
+  paidAt        DateTime?
+  bankRef       String?
+  reconciled    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  mutations     BankMutation[]
+}
+
+model BankMutation {
+  id          String   @id @default(cuid())
+  batch       String
+  date        DateTime
+  reference   String
+  amount      Int
+  description String
+  payoutId    String?
+  payout      Payout?  @relation(fields: [payoutId], references: [id])
+  status      String   // MATCHED | UNMATCHED | AMOUNT_MISMATCH
+  createdAt   DateTime @default(now())
+}
+
+model AgentFee {
+  id            String   @id @default(cuid())
+  agentId       String
+  agent         User     @relation(fields: [agentId], references: [id])
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  amount        Int
+  kind          String   // ASSIST_FEE | COMMISSION_SHARE
+  createdAt     DateTime @default(now())
+}
+
+model Inspection {
+  id            String   @id @default(cuid())
+  homestayId    String
+  homestay      Homestay @relation(fields: [homestayId], references: [id])
+  inspectorId   String
+  inspector     User     @relation(fields: [inspectorId], references: [id])
+  date          DateTime @default(now())
+  checklist     String   // JSON [{key,label,ok}]
+  observedGuests Int
+  observedBeds  Int
+  compliant     Boolean
+  score         Int
+  notes         String?
+  lat           Float?
+  lng           Float?
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  channel   String   // SMS | WA
+  to        String
+  message   String
+  status    String   @default("SENT")
+  refType   String?
+  refId     String?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String
+  data      String?
+  deviceId  String?
+  source    String   @default("ONLINE")
+  createdAt DateTime @default(now())
+}
+
+model SyncOp {
+  opId        String   @id
+  deviceId    String
+  type        String
+  result      String
+  processedAt DateTime @default(now())
+}
+
+model AppSetting {
+  key   String @id
+  value String
+}

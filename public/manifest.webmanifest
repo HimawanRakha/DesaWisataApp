@@ -1,0 +1,12 @@
+{
+  "name": "DesaWisata Digital",
+  "short_name": "DesaWisata",
+  "description": "Catat tamu dan pantau pembayaran homestay, tetap jalan tanpa sinyal.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f4ef",
+  "theme_color": "#1f3d2b",
+  "lang": "id",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
