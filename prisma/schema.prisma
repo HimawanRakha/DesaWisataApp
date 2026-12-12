@@ -39,6 +39,7 @@ model User {
   agentFees    AgentFee[]
   inspections  Inspection[]
   auditLogs    AuditLog[]
+  bookingRequests BookingRequest[]
 }
 
 model Homestay {
@@ -68,6 +69,7 @@ model Homestay {
   reservations Reservation[]
   inspections  Inspection[]
   payouts      Payout[]
+  bookingRequests BookingRequest[]
 }
 
 model TariffConfig {
@@ -130,6 +132,32 @@ model Reservation {
   payout        Payout?
   otps          Otp[]
   agentFees     AgentFee[]
+  bookingRequest BookingRequest?
+}
+
+/// Pesanan wisatawan dari portal, langsung ditujukan ke agen desa. Menjadi Reservation setelah diterima agen.
+model BookingRequest {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  token         String   @unique // tautan status milik wisatawan
+  homestayId    String
+  homestay      Homestay @relation(fields: [homestayId], references: [id])
+  agentId       String
+  agent         User     @relation(fields: [agentId], references: [id])
+  guestName     String
+  guestPhone    String
+  guestCount    Int
+  rooms         Int      @default(1)
+  checkIn       DateTime
+  checkOut      DateTime
+  estimatedTotal Int
+  note          String?
+  status        String   @default("NEW") // NEW | ACCEPTED | REJECTED
+  rejectReason  String?
+  respondedAt   DateTime?
+  reservationId String?  @unique
+  reservation   Reservation? @relation(fields: [reservationId], references: [id])
+  createdAt     DateTime @default(now())
 }
 
 model Otp {

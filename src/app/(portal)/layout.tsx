@@ -18,7 +18,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       <footer className="mt-20 bg-forest text-white/80">
         <div className="mx-auto grid max-w-6xl gap-6 px-5 py-10 text-[13.5px] sm:grid-cols-3">
           <div><Logo light /><p className="mt-3 max-w-xs">Koperasi DesaWisata mengelola 2.400 homestay. Uji coba digital di Imogiri (DIY), Pujut (Lombok), dan Ubud (Bali).</p></div>
-          <div><p className="font-semibold text-white">Untuk wisatawan</p><p className="mt-2">Pesan langsung ke pemilik atau lewat agen desa. Setiap reservasi resmi punya kode QR yang bisa Anda cek di halaman Cek reservasi.</p></div>
+          <div><p className="font-semibold text-white">Untuk wisatawan</p><p className="mt-2">Pilih homestay dan isi formulir; pesanan langsung masuk ke agen desa. Setiap reservasi resmi punya kode QR yang bisa Anda cek di halaman Cek reservasi.</p></div>
           <div><p className="font-semibold text-white">Data pribadi</p><p className="mt-2">Data tamu disimpan seperlunya sesuai UU No. 27/2022 tentang Pelindungan Data Pribadi, di pusat data di Indonesia.</p></div>
         </div>
       </footer>

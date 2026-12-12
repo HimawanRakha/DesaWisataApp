@@ -1,6 +1,8 @@
 // F03 / N02 — engine sinkronisasi idempoten (ADR-01).
 import { prisma } from "./db";
 import { HttpError, type Session } from "./auth";
+import { rejectBooking } from "./bookings";
+import { startOfDay } from "./format";
 import {
   activeTariff, cancelReservation, checkIn, checkOut, confirmOtp, createReservation, updateReservation,
   type CreateInput, type UpdateInput,
@@ -8,7 +10,7 @@ import {
 
 export type SyncOpIn = {
   opId: string;
-  type: "reservation.create" | "reservation.update" | "reservation.cancel" | "reservation.confirmOtp" | "reservation.checkIn" | "reservation.checkOut";
+  type: "reservation.create" | "reservation.update" | "reservation.cancel" | "reservation.confirmOtp" | "reservation.checkIn" | "reservation.checkOut" | "booking.reject";
   entityId: string;
   payload: Record<string, unknown>;
   baseVersion?: number;
@@ -35,6 +37,8 @@ async function applyOp(actor: Session, deviceId: string, op: SyncOpIn) {
         return checkIn(tx, actor, op.entityId, p.actualGuestCount, ctx);
       case "reservation.checkOut":
         return checkOut(tx, actor, op.entityId, ctx);
+      case "booking.reject":
+        return rejectBooking(tx, actor, op.entityId, p.reason, ctx);
       default:
         throw new HttpError(400, `Jenis operasi tidak dikenal: ${op.type}`);
     }
@@ -75,7 +79,7 @@ export async function bootstrap(actor: Session) {
   const homestayWhere =
     actor.role === "OWNER" ? { ownerId: actor.uid } : actor.role === "AGENT" ? { kecamatanId: actor.kecamatanId ?? "-" } : {};
   const since = new Date(Date.now() - 120 * 86_400_000);
-  const [homestays, reservations, payouts, agentFees, agents, tariff, kecamatan] = await Promise.all([
+  const [homestays, reservations, payouts, agentFees, agents, tariff, kecamatan, requests] = await Promise.all([
     prisma.homestay.findMany({
       where: { ...homestayWhere, status: "ACTIVE" },
       include: { owner: { select: { name: true, phone: true } }, kecamatan: { select: { name: true, code: true } } },
@@ -100,6 +104,9 @@ export async function bootstrap(actor: Session) {
       : Promise.resolve([]),
     activeTariff(),
     actor.kecamatanId ? prisma.kecamatan.findUnique({ where: { id: actor.kecamatanId } }) : Promise.resolve(null),
+    actor.role === "AGENT"
+      ? prisma.bookingRequest.findMany({ where: { agentId: actor.uid, status: "NEW", checkIn: { gte: startOfDay(new Date()) } }, omit: { token: true }, orderBy: { createdAt: "asc" } })
+      : Promise.resolve([]),
   ]);
   return {
     serverTime: new Date().toISOString(),
@@ -111,6 +118,7 @@ export async function bootstrap(actor: Session) {
     tariff: tariff.cfg,
     seasons: tariff.seasons,
     kecamatan,
+    requests,
   };
 }
 export type Bootstrap = Awaited<ReturnType<typeof bootstrap>>;

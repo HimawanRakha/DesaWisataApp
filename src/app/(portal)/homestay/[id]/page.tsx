@@ -6,6 +6,7 @@ import { activeTariff } from "@/lib/reservations";
 import { nightlyRate } from "@/lib/tariff";
 import { FACILITIES, ROOM_CLASSES, SEASON_LABEL } from "@/lib/constants";
 import { rupiah, tanggal } from "@/lib/format";
+import BookingForm from "./BookingForm";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const h = await prisma.homestay.findUnique({ where: { id }, include: { kecamatan: true, owner: true, inspections: { orderBy: { date: "desc" }, take: 1 } } });
   if (!h || h.status !== "ACTIVE") notFound();
   const { cfg, seasons } = await activeTariff();
-  const agents = await prisma.user.findMany({ where: { role: "AGENT", kecamatanId: h.kecamatanId, active: true } });
+  const agents = await prisma.user.findMany({ where: { role: "AGENT", kecamatanId: h.kecamatanId, active: true }, orderBy: { name: "asc" } });
   const fac = JSON.parse(h.facilities) as string[];
   const upcoming = seasons.filter((s) => s.endDate >= new Date()).slice(0, 3);
   const wa = (phone: string) => `https://wa.me/${phone.replace(/^0/, "62")}?text=${encodeURIComponent(`Halo, saya ingin menanyakan ketersediaan ${h.name} (${h.code}).`)}`;
@@ -51,13 +52,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ))}
           </ul>
           {upcoming.length > 0 && <p className="mt-2 text-[12.5px] text-ink-3">Musim berikutnya: {upcoming.map((s) => `${s.name} (${tanggal(s.startDate)})`).join("; ")}.</p>}
-          <p className="mt-5 text-[14px] font-semibold">Pesan langsung ke pemilik</p>
-          <a href={wa(h.owner.phone)} target="_blank" rel="noreferrer" className="btn-sun mt-2 w-full"><MessageCircle size={17} /> WhatsApp {h.owner.name.split(" ").slice(0, 2).join(" ")}</a>
-          {agents.length > 0 && (<>
-            <p className="mt-4 text-[14px] font-semibold">Atau lewat agen desa</p>
-            {agents.map((a) => <a key={a.id} href={wa(a.phone)} target="_blank" rel="noreferrer" className="btn-ghost mt-2 w-full">{a.name}</a>)}
-          </>)}
-          <p className="mt-4 text-[12.5px] text-ink-3">Setelah reservasi dicatat, Anda menerima pesan berisi tautan cek keaslian reservasi.</p>
+          {agents.length > 0 ? (<>
+            <BookingForm homestay={{ id: h.id, rooms: h.rooms, capacity: h.capacity, roomClass: h.roomClass, facilities: fac }} agents={agents.map((a) => ({ id: a.id, name: a.name }))} cfg={cfg} seasons={seasons} />
+            <a href={wa(agents[0].phone)} target="_blank" rel="noreferrer" className="btn-ghost mt-3 w-full"><MessageCircle size={17} /> Tanya agen lewat WhatsApp</a>
+          </>) : <p className="mt-5 text-[14px] text-ink-2">Belum ada agen yang melayani homestay ini.</p>}
         </aside>
       </div>
     </main>

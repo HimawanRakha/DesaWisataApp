@@ -13,6 +13,7 @@ export default function Beranda() {
   const res = useLiveQuery(() => ldb.reservations.toArray(), [], []);
   const payouts = useLiveQuery(() => ldb.payouts.toArray(), [], []);
   const issues = useLiveQuery(() => ldb.issues.filter((i) => !i.seen).toArray(), [], []);
+  const requests = useLiveQuery(() => ldb.requests.count(), [], 0);
   const hmap = new Map(homestays.map((h) => [h.id, h]));
   const today = isoDate(new Date());
   const arrive = res.filter((r) => r.status === "CONFIRMED" && isoDate(r.checkIn) <= today);
@@ -37,9 +38,9 @@ export default function Beranda() {
               <p className="text-[17px] font-bold leading-tight">{user.name}</p>
             </div>
           </div>
-          <Link href="/app/reservasi?tab=otp" aria-label="Pemberitahuan" className="relative grid h-11 w-11 place-items-center rounded-full bg-white/15 ring-1 ring-white/30">
+          <Link href={requests > 0 ? "/app/pesanan" : "/app/reservasi?tab=otp"} aria-label="Pemberitahuan" className="relative grid h-11 w-11 place-items-center rounded-full bg-white/15 ring-1 ring-white/30">
             <Bell size={19} />
-            {otp.length > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-sun ring-2 ring-forest" />}
+            {otp.length + requests > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-sun ring-2 ring-forest" />}
           </Link>
         </div>
         <p className="relative mt-5 text-[26px] font-extrabold leading-[1.15] tracking-tight">
@@ -52,6 +53,13 @@ export default function Beranda() {
 
       <div className="space-y-5 px-5 pt-5">
         <SyncBar />
+
+        {requests > 0 && (
+          <Link href="/app/pesanan" className="flex items-center justify-between gap-3 rounded-2xl bg-sun-soft p-4 text-sun-2">
+            <span><span className="block text-[15px] font-bold">{requests} pesanan wisatawan baru</span><span className="block text-[13px]">Wisatawan menunggu jawaban Anda</span></span>
+            <span className="btn-sun btn-sm">Buka</span>
+          </Link>
+        )}
 
         {issues.length > 0 && (
           <div className="rounded-2xl bg-red-50 p-4 text-red-800">

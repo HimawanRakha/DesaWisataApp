@@ -30,6 +30,12 @@ export type LReservation = {
 
 export type LAgentFee = { id: string; amount: number; kind: string; createdAt: string; reservation: { code: string; guestName: string } };
 
+/** Pesanan wisatawan dari portal yang menunggu jawaban agen. */
+export type LRequest = {
+  id: string; code: string; homestayId: string; guestName: string; guestPhone: string; guestCount: number; rooms: number;
+  checkIn: string; checkOut: string; estimatedTotal: number; note: string | null; status: string; createdAt: string;
+};
+
 export type OutboxOp = {
   opId: string;
   type: string;
@@ -53,6 +59,7 @@ class DWDatabase extends Dexie {
   agentFees!: Table<LAgentFee, string>;
   outbox!: Table<OutboxOp, string>;
   issues!: Table<Issue, number>;
+  requests!: Table<LRequest, string>;
   constructor() {
     super("desawisata");
     this.version(1).stores({
@@ -64,6 +71,7 @@ class DWDatabase extends Dexie {
       outbox: "opId, at",
       issues: "++id, seen",
     });
+    this.version(2).stores({ requests: "id, createdAt" });
   }
 }
 

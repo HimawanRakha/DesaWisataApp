@@ -1,5 +1,5 @@
 import { requirePage } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { like, prisma } from "@/lib/db";
 import { RES_STATUS } from "@/lib/constants";
 import { Badge, StatusBadge } from "@/components/ui";
 import { rupiah, tanggal } from "@/lib/format";
@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       ...(sp.status ? { status: sp.status } : {}),
       ...(sp.src ? { source: sp.src } : {}),
       ...(sp.k ? { homestay: { kecamatanId: sp.k } } : {}),
-      ...(sp.q ? { OR: [{ guestName: { contains: sp.q } }, { code: { contains: sp.q } }] } : {}),
+      ...(sp.q ? { OR: [{ guestName: like(sp.q) }, { code: like(sp.q) }] } : {}),
     },
     include: { homestay: { include: { kecamatan: true } }, agent: true, createdBy: true },
     orderBy: { checkIn: "desc" },

@@ -6,10 +6,10 @@ import { HttpError, type Session } from "./auth";
 import { parseTariff, quote, type SeasonRow } from "./tariff";
 import { nightsBetween, rupiah, startOfDay, tanggal } from "./format";
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 export type Ctx = { deviceId?: string | null; source?: "ONLINE" | "OFFLINE_SYNC" };
 
-const rand = (n: number, alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") =>
+export const rand = (n: number, alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") =>
   Array.from({ length: n }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
 
 export async function activeTariff(tx: Tx | typeof prisma = prisma) {
@@ -39,7 +39,7 @@ async function loadForActor(tx: Tx, actor: Session, id: string) {
 }
 
 /** Kamar terpakai pada rentang tanggal (reservasi aktif yang tumpang tindih). */
-async function roomsUsed(tx: Tx, homestayId: string, checkIn: Date, checkOut: Date, excludeId?: string) {
+export async function roomsUsed(tx: Tx, homestayId: string, checkIn: Date, checkOut: Date, excludeId?: string) {
   const rows = await tx.reservation.findMany({
     where: {
       homestayId,
@@ -86,9 +86,10 @@ export type CreateInput = {
   checkIn: string;
   checkOut: string;
   viaAgentId?: string | null; // pemilik mencatat tamu yang datang lewat agen
+  requestId?: string | null; // agen menerima pesanan wisatawan dari portal
 };
 
-function validateBasics(i: { guestName: string; guestPhone: string; guestCount: number; checkIn: string | Date; checkOut: string | Date }) {
+export function validateBasics(i: { guestName: string; guestPhone: string; guestCount: number; checkIn: string | Date; checkOut: string | Date }) {
   if (!i.guestName?.trim()) throw new HttpError(400, "Nama tamu wajib diisi.");
   if (!/^\+?\d{8,15}$/.test((i.guestPhone || "").replace(/[\s-]/g, ""))) throw new HttpError(400, "Nomor HP tamu tidak valid.");
   if (!Number.isInteger(i.guestCount) || i.guestCount < 1) throw new HttpError(400, "Jumlah tamu minimal 1.");
@@ -96,9 +97,20 @@ function validateBasics(i: { guestName: string; guestPhone: string; guestCount: 
 }
 
 export async function createReservation(tx: Tx, actor: Session, input: CreateInput, ctx: Ctx = {}) {
-  validateBasics(input);
   const exists = await tx.reservation.findUnique({ where: { id: input.id } });
   if (exists) return { reservation: exists, warnings: [] as string[], duplicate: true };
+
+  if (input.requestId) {
+    const q = await tx.bookingRequest.findUnique({ where: { id: input.requestId } });
+    if (!q || q.agentId !== actor.uid) throw new HttpError(404, "Pesanan tidak ditemukan.");
+    if (q.status !== "NEW") throw new HttpError(409, "Pesanan ini sudah dijawab.");
+    // Data diambil dari pesanan asli wisatawan, bukan dari kiriman perangkat.
+    input = {
+      id: input.id, requestId: q.id, homestayId: q.homestayId, guestName: q.guestName, guestPhone: q.guestPhone,
+      guestCount: q.guestCount, rooms: q.rooms, checkIn: q.checkIn.toISOString(), checkOut: q.checkOut.toISOString(),
+    };
+  }
+  validateBasics(input);
 
   const h = await tx.homestay.findUnique({ where: { id: input.homestayId }, include: { owner: true } });
   if (!h || h.status !== "ACTIVE") throw new HttpError(404, "Homestay tidak ditemukan atau sedang dibekukan.");
@@ -151,6 +163,9 @@ export async function createReservation(tx: Tx, actor: Session, input: CreateInp
       deviceId: ctx.deviceId ?? null,
     },
   });
+
+  if (input.requestId)
+    await tx.bookingRequest.update({ where: { id: input.requestId }, data: { status: "ACCEPTED", respondedAt: new Date(), reservationId: r.id } });
 
   if (isAgent) {
     const otp = rand(6, "0123456789");

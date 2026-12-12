@@ -24,8 +24,12 @@ const addWorkdays = (d: Date, n: number) => {
 };
 
 async function main() {
+  if (process.env.SEED_IF_EMPTY && (await prisma.user.count()) > 0) {
+    console.log("Database sudah berisi data, seed dilewati.");
+    return;
+  }
   // Bersihkan (urutan sesuai relasi).
-  for (const m of ["bankMutation", "payout", "agentFee", "otp", "reservation", "inspection", "homestay", "notification", "auditLog", "syncOp", "user", "kecamatan", "tariffConfig", "season", "appSetting"] as const) {
+  for (const m of ["bookingRequest", "bankMutation", "payout", "agentFee", "otp", "reservation", "inspection", "homestay", "notification", "auditLog", "syncOp", "user", "kecamatan", "tariffConfig", "season", "appSetting"] as const) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (prisma as any)[m].deleteMany();
   }
@@ -253,6 +257,16 @@ async function main() {
     }
     await prisma.auditLog.create({ data: { actorId: r.createdById, action: "reservation.create", entity: "Reservation", entityId: r.id, data: JSON.stringify({ code: r.code, total: r.totalAmount }), deviceId: r.deviceId, source: r.source, createdAt } });
   }
+
+  // Pesanan wisatawan yang menunggu jawaban agen Agus.
+  const bIn = day(12), bOut = day(14);
+  await prisma.bookingRequest.create({
+    data: {
+      code: "PS-DEMO01", token: randomUUID(), homestayId: omah.id, agentId: agent1.id, guestName: "Nadia Putri", guestPhone: "081244556677", guestCount: 2,
+      checkIn: bIn, checkOut: bOut, estimatedTotal: quote({ roomClass: omah.roomClass, facilities: omah.facilities }, bIn, bOut, 1, cfg, seasons).total,
+      note: "Datang sore, sekitar pukul 16.00.",
+    },
+  });
 
   // Satu mutasi bank tanpa pasangan (perlu ditelusuri keuangan).
   await prisma.bankMutation.create({ data: { batch: "B-LAMA", date: day(-40), reference: "8808999999999", amount: 425000, description: "TRF TIDAK DIKENAL", status: "UNMATCHED" } });

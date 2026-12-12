@@ -49,6 +49,11 @@ Semua kata sandi: `demo123`. Di halaman `/masuk` cukup klik nama akun.
 
 ## Skenario demo (±10 menit)
 
+**Pemesanan wisatawan:** buka homestay di portal, isi *Pesan lewat agen desa*, simpan halaman statusnya. Masuk sebagai
+agen homestay itu (nama agen tertera di halamannya; Agus untuk Imogiri), buka *Pesanan*, lalu **Terima** atau **Tolak**.
+Setelah diterima, pemilik menyetujui di aplikasinya atau menyebutkan OTP ke agen. Halaman status lalu menampilkan
+kode dan QR. Contoh pesanan tersedia setelah `npm run seed` (**menghapus data lama di database lokal**).
+
 1. **Portal** `/` — cari homestay, buka detail, lihat tarif dari formula terbuka.
 2. **Pemilik, offline** — masuk sebagai Ibu Sri di jendela HP (DevTools → toggle device, lebar 390 px).
    Di DevTools → Network pilih **Offline**, lalu *Catat tamu*: tarif tetap terhitung, reservasi tersimpan
@@ -65,10 +70,22 @@ Semua kata sandi: `demo123`. Di halaman `/masuk` cukup klik nama akun.
 9. **Dashboard MOV** — empat indikator keberhasilan dihitung langsung dari transaksi, plus batas pengaman.
 10. **Verifikasi QR** — buka `/verifikasi/<token>` dari QR reservasi: nama tamu disamarkan (UU PDP).
 
+## Deploy ke Vercel
+
+SQLite tidak bisa dipakai di Vercel, jadi versi online memakai PostgreSQL.
+
+1. Di proyek Vercel: **Storage → Create Database → Neon (Postgres)**, hubungkan ke proyek. `DATABASE_URL` terisi otomatis.
+2. **Settings → Environment Variables**: tambahkan `AUTH_SECRET`, isi teks acak minimal 32 karakter.
+3. Bila kode ini ada di subfolder repo, atur **Root Directory** ke folder yang berisi `package.json`.
+4. Deploy ulang. `scripts/vercel-build.mjs` membuat tabel dan mengisi data demo bila database kosong.
+   Build berhenti dengan pesan jelas bila salah satu variabel belum ada.
+
+Untuk mengisi ulang data demo online (data lama terhapus), set `RESEED=1`, deploy sekali, lalu hapus variabelnya.
+
 ## Teknologi
 
-Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Prisma 6 + SQLite (ganti `provider`
-ke `postgresql` untuk produksi) · Dexie (IndexedDB) untuk penyimpanan lokal · service worker manual ·
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Prisma 6 + SQLite (lokal)
+atau PostgreSQL (Vercel) · Dexie (IndexedDB) untuk penyimpanan lokal · service worker manual ·
 JWT (jose) di cookie httpOnly · Recharts · qrcode.
 
 ## Struktur penting
@@ -80,6 +97,7 @@ src/lib/tariff.ts         formula tarif (dipakai di HP dan server)
 src/lib/offline/          Dexie + outbox + sinkronisasi
 src/lib/sync.ts           POST /api/sync: idempoten, resolusi konflik
 src/lib/reservations.ts   aturan bisnis reservasi, kapasitas, OTP
+src/lib/bookings.ts       pesanan wisatawan ke agen
 src/lib/payouts.ts        persetujuan 2 tingkat, transfer, rekonsiliasi
 src/lib/mov.ts            indikator MOV & guardrail
 src/app/app/              aplikasi HP

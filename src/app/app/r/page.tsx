@@ -103,6 +103,7 @@ function Detail() {
             <p className="font-bold text-ink">Agen mencatat tamu ini atas nama Anda</p>
             <p className="mt-1 text-[13px] text-ink-2">Periksa nama, tanggal, dan jumlah tamu. Bila benar, konfirmasi di sini atau sebutkan kode OTP dari SMS ke agen.</p>
             <button className="btn-primary mt-3 w-full" onClick={() => run(() => confirmOtpLocal(r.id), "Reservasi dikonfirmasi.")}>Ya, data benar — konfirmasi</button>
+            {mode === "" && <button className="btn-danger mt-2 w-full" onClick={() => { setReason("Pemilik tidak bisa menerima tamu"); setMode("cancel"); }}>Tolak tamu ini</button>}
           </section>
         )}
         {r.status === "PENDING_OTP" && user.role === "AGENT" && (
@@ -114,6 +115,7 @@ function Detail() {
               <button className="btn-primary shrink-0" disabled={otp.length !== 6} onClick={() => { const code = otp; setOtp(""); run(() => confirmOtpLocal(r.id, code), "Kode OTP dikirim untuk diperiksa."); }}>Konfirmasi</button>
             </div>
             {online && !r.pending && <button className="mt-2 text-[13px] font-semibold text-forest-3 underline" onClick={resendOtp}>Kirim ulang OTP</button>}
+            {mode === "" && <button className="btn-danger btn-sm mt-3 w-full" onClick={() => setMode("cancel")}>Batalkan reservasi</button>}
           </section>
         )}
         {r.status === "CONFIRMED" && mode === "" && (
@@ -152,7 +154,7 @@ function Detail() {
             <p className="font-bold text-ink">Batalkan reservasi?</p>
             <label className="label" htmlFor="alasan">Alasan</label>
             <select id="alasan" className="field" value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option>Tamu membatalkan</option><option>Salah catat</option><option>Kamar tidak tersedia</option><option>Cuaca / bencana</option>
+              <option>Tamu membatalkan</option><option>Salah catat</option><option>Kamar tidak tersedia</option><option>Pemilik tidak bisa menerima tamu</option><option>Cuaca / bencana</option>
             </select>
             <div className="grid grid-cols-2 gap-2">
               <button className="btn-ghost" onClick={() => setMode("")}>Tidak jadi</button>

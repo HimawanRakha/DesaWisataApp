@@ -1,8 +1,8 @@
 "use client";
 // Outbox + sinkronisasi otomatis (ADR-01). Setiap aksi: simpan op di outbox → terapkan ke salinan lokal → kirim saat online.
-import { ldb, getMeta, setMeta, uuid, deviceId, type LReservation, type OutboxOp, type Cached, type LocalUser } from "./db";
+import { ldb, getMeta, setMeta, uuid, deviceId, type LRequest, type LReservation, type OutboxOp, type Cached, type LocalUser } from "./db";
 import { quote } from "../tariff";
-import { nightsBetween } from "../format";
+import { isoDate, nightsBetween } from "../format";
 
 let syncing: Promise<SyncSummary> | null = null;
 export type SyncSummary = { ok: boolean; sent: number; rejected: number; offline?: boolean; unauthorized?: boolean; message?: string };
@@ -12,10 +12,12 @@ const isOnline = () => typeof navigator === "undefined" || navigator.onLine;
 /** Simpan snapshot dari server ke HP, tanpa menimpa data yang masih menunggu kirim. */
 export async function applyBootstrap(data: {
   homestays: unknown[]; reservations: LReservation[]; payouts: unknown[]; agentFees: unknown[];
-  tariff: Cached["tariff"]; seasons: Cached["seasons"]; agents: Cached["agents"]; kecamatan: Cached["kecamatan"]; serverTime: string;
+  tariff: Cached["tariff"]; seasons: Cached["seasons"]; agents: Cached["agents"]; kecamatan: Cached["kecamatan"]; requests: LRequest[]; serverTime: string;
 }) {
-  await ldb.transaction("rw", [ldb.homestays, ldb.reservations, ldb.payouts, ldb.agentFees, ldb.meta, ldb.outbox], async () => {
-    const pendingIds = new Set((await ldb.outbox.toArray()).map((o) => o.entityId));
+  await ldb.transaction("rw", [ldb.homestays, ldb.reservations, ldb.payouts, ldb.agentFees, ldb.requests, ldb.meta, ldb.outbox], async () => {
+    const queued = await ldb.outbox.toArray();
+    const pendingIds = new Set(queued.map((o) => o.entityId));
+    const answered = new Set(queued.map((o) => (o.type === "booking.reject" ? o.entityId : o.payload.requestId))); // sudah dijawab, belum terkirim
     const keepLocal = (await ldb.reservations.toArray()).filter((r) => pendingIds.has(r.id));
     await ldb.homestays.clear();
     await ldb.homestays.bulkPut(data.homestays as never[]);
@@ -26,6 +28,8 @@ export async function applyBootstrap(data: {
     await ldb.payouts.bulkPut(data.payouts as never[]);
     await ldb.agentFees.clear();
     await ldb.agentFees.bulkPut(data.agentFees as never[]);
+    await ldb.requests.clear();
+    await ldb.requests.bulkPut(data.requests.filter((q) => !answered.has(q.id)));
     await setMeta("cached", { tariff: data.tariff, seasons: data.seasons, agents: data.agents, kecamatan: data.kecamatan } satisfies Cached);
     await setMeta("lastSync", new Date().toISOString());
   });
@@ -95,7 +99,7 @@ async function enqueue(type: string, entityId: string, payload: Record<string, u
 
 export class LocalError extends Error {}
 
-export type NewReservation = { homestayId: string; guestName: string; guestPhone: string; guestCount: number; checkIn: string; checkOut: string; rooms?: number; viaAgentId?: string | null };
+export type NewReservation = { homestayId: string; guestName: string; guestPhone: string; guestCount: number; checkIn: string; checkOut: string; rooms?: number; viaAgentId?: string | null; requestId?: string | null };
 
 /** UC-03 / UC-04: catat tamu (berjalan penuh tanpa sinyal). */
 export async function createReservationLocal(user: LocalUser, input: NewReservation) {
@@ -129,6 +133,21 @@ export async function createReservationLocal(user: LocalUser, input: NewReservat
   await ldb.reservations.put(local);
   await enqueue("reservation.create", id, { ...input, rooms });
   return local;
+}
+
+/** UC-22: agen menerima pesanan wisatawan; hasilnya reservasi terbantu yang menunggu OTP pemilik. */
+export async function acceptRequestLocal(user: LocalUser, q: LRequest) {
+  const r = await createReservationLocal(user, {
+    homestayId: q.homestayId, guestName: q.guestName, guestPhone: q.guestPhone, guestCount: q.guestCount, rooms: q.rooms,
+    checkIn: isoDate(q.checkIn), checkOut: isoDate(q.checkOut), requestId: q.id,
+  });
+  await ldb.requests.delete(q.id);
+  return r;
+}
+
+export async function rejectRequestLocal(id: string, reason: string) {
+  await enqueue("booking.reject", id, { reason });
+  await ldb.requests.delete(id);
 }
 
 async function mutate(id: string, type: string, payload: Record<string, unknown>, patch: Partial<LReservation>) {
@@ -166,7 +185,7 @@ export async function logoutLocal() {
   await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
   const pending = await ldb.outbox.count();
   if (pending === 0) {
-    await Promise.all([ldb.homestays.clear(), ldb.reservations.clear(), ldb.payouts.clear(), ldb.agentFees.clear(), ldb.issues.clear()]);
+    await Promise.all([ldb.homestays.clear(), ldb.reservations.clear(), ldb.payouts.clear(), ldb.agentFees.clear(), ldb.requests.clear(), ldb.issues.clear()]);
     await ldb.meta.delete("cached");
   }
   await ldb.meta.delete("user");

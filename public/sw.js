@@ -1,6 +1,6 @@
 /* Service Worker DesaWisata — app shell offline (N01). Network-first agar selalu segar, cache sebagai cadangan saat sinyal hilang. */
-const CACHE = "dw-shell-v1";
-const SHELL = ["/app", "/app/reservasi", "/app/catat", "/app/r", "/app/pembayaran", "/app/profil", "/masuk", "/icon.svg", "/manifest.webmanifest"];
+const CACHE = "dw-shell-v2";
+const SHELL = ["/app", "/app/reservasi", "/app/catat", "/app/pesanan", "/app/r", "/app/pembayaran", "/app/profil", "/masuk", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { credentials: "include" })).catch(() => {})))));

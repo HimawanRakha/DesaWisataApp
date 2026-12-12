@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { like, prisma } from "@/lib/db";
 import { ROOM_CLASSES } from "@/lib/constants";
 import { Badge } from "@/components/ui";
 import { tanggal } from "@/lib/format";
@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   const sp = await searchParams;
   const kecs = await prisma.kecamatan.findMany({ orderBy: { code: "asc" } });
   const rows = await prisma.homestay.findMany({
-    where: { ...(sp.k ? { kecamatanId: sp.k } : {}), ...(sp.q ? { name: { contains: sp.q } } : {}) },
+    where: { ...(sp.k ? { kecamatanId: sp.k } : {}), ...(sp.q ? { name: like(sp.q) } : {}) },
     include: { owner: true, kecamatan: true, inspections: { orderBy: { date: "desc" }, take: 1 }, _count: { select: { reservations: true } } },
     orderBy: [{ kecamatan: { code: "asc" } }, { name: "asc" }],
   });

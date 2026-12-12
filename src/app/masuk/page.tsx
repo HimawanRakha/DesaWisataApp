@@ -30,7 +30,7 @@ export default function Masuk() {
       if (!res.ok) throw new Error(body.error || "Gagal masuk");
       if (body.user.role === "OWNER" || body.user.role === "AGENT") {
         const prev = (await ldb.meta.get("user"))?.value as { id: string } | undefined;
-        if (prev && prev.id !== body.user.id) await Promise.all([ldb.reservations.clear(), ldb.outbox.clear(), ldb.issues.clear()]);
+        if (prev && prev.id !== body.user.id) await Promise.all([ldb.reservations.clear(), ldb.outbox.clear(), ldb.requests.clear(), ldb.issues.clear()]);
         await setMeta("user", body.user);
         await pull();
       }

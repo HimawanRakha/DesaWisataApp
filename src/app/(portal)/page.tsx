@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, MapPin, QrCode, Users } from "lucide-react";
-import { prisma } from "@/lib/db";
+import { like, prisma } from "@/lib/db";
 import { activeTariff } from "@/lib/reservations";
 import { nightlyRate } from "@/lib/tariff";
 import { FACILITIES } from "@/lib/constants";
@@ -16,7 +16,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
     where: {
       status: "ACTIVE",
       ...(sp.k ? { kecamatan: { code: sp.k } } : {}),
-      ...(sp.q ? { OR: [{ name: { contains: sp.q } }, { village: { contains: sp.q } }, { description: { contains: sp.q } }] } : {}),
+      ...(sp.q ? { OR: [{ name: like(sp.q) }, { village: like(sp.q) }, { description: like(sp.q) }] } : {}),
       ...(guests ? { capacity: { gte: guests } } : {}),
     },
     include: { kecamatan: true },
