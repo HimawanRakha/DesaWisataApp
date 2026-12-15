@@ -12,6 +12,9 @@ export type Ctx = { deviceId?: string | null; source?: "ONLINE" | "OFFLINE_SYNC"
 export const rand = (n: number, alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") =>
   Array.from({ length: n }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
 
+/** Kode OTP acak. Untuk demo, isi DEMO_OTP (6 angka) agar semua kode sama; kosongkan di produksi. */
+const newOtp = () => (/^\d{6}$/.test(process.env.DEMO_OTP ?? "") ? process.env.DEMO_OTP! : rand(6, "0123456789"));
+
 export async function activeTariff(tx: Tx | typeof prisma = prisma) {
   const row = await tx.tariffConfig.findFirst({ where: { active: true }, orderBy: { version: "desc" } });
   if (!row) throw new HttpError(500, "Formula tarif belum disahkan.");
@@ -168,7 +171,7 @@ export async function createReservation(tx: Tx, actor: Session, input: CreateInp
     await tx.bookingRequest.update({ where: { id: input.requestId }, data: { status: "ACCEPTED", respondedAt: new Date(), reservationId: r.id } });
 
   if (isAgent) {
-    const otp = rand(6, "0123456789");
+    const otp = newOtp();
     await tx.otp.create({
       data: { reservationId: r.id, code: otp, phone: h.owner.phone, expiresAt: new Date(Date.now() + 24 * 3600_000) },
     });
@@ -270,7 +273,7 @@ export async function confirmOtp(tx: Tx, actor: Session, id: string, code: strin
 export async function resendOtp(tx: Tx, actor: Session, id: string) {
   const r = await loadForActor(tx, actor, id);
   if (r.status !== "PENDING_OTP") throw new HttpError(409, "Reservasi ini tidak menunggu OTP.");
-  const otp = rand(6, "0123456789");
+  const otp = newOtp();
   await tx.otp.create({ data: { reservationId: id, code: otp, phone: r.homestay.owner.phone, expiresAt: new Date(Date.now() + 24 * 3600_000) } });
   await notify({ to: r.homestay.owner.phone, message: `DesaWisata: kode OTP baru untuk tamu ${r.guestName} di ${r.homestay.name}: ${otp}.`, refType: "Reservation", refId: id }, tx);
   await audit({ actorId: actor.uid, action: "reservation.resend_otp", entity: "Reservation", entityId: id }, tx);
