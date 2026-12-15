@@ -47,6 +47,9 @@ Semua kata sandi: `demo123`. Di halaman `/masuk` cukup klik nama akun.
 | kepalakeuangan@desawisata.id | Kepala keuangan (persetujuan tingkat 2) | Web admin |
 | mutu@desawisata.id | Petugas inspeksi mutu | Web admin |
 
+**OTP demo:** semua kode OTP adalah `482913` selama `DEMO_OTP` terisi di `.env`. Di Vercel, tambahkan variabel yang sama.
+Tanpa variabel itu, OTP dibuat acak. Bila kode ditolak karena kedaluwarsa (24 jam), tekan *Kirim ulang OTP*; kodenya tetap sama.
+
 ## Skenario demo (±10 menit)
 
 **Pemesanan wisatawan:** buka homestay di portal, isi *Pesan lewat agen desa*, simpan halaman statusnya. Masuk sebagai
